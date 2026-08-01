@@ -4,11 +4,11 @@ A music bot for [Chatto](https://github.com/chattocorp/chatto) — joins a room'
 voice call, plays queued audio, and exposes transport controls through ordinary
 chat messages and reactions.
 
-**Status: command + voice planes running.** TypeScript on Bun, decided by
+**Status: it plays music.** TypeScript on Bun, decided by
 [SPIKE-001](docs/SPIKE-001-livekit-e2ee.md) (resolved: `@livekit/rtc-node`
-publishes browser-decodable E2EE audio). The bot reduces the realtime
-projection feed, answers `!ping`, and `!join`s voice calls publishing E2EE
-audio (FDR-001, FDR-002); the queue and `!play` are next per the
+publishes browser-decodable E2EE audio). Commands: `!play <url|search>`,
+`!skip`, `!stop`, `!queue`, `!join`, `!leave`, `!ping` (FDR-001…003). The
+now-playing surface with reaction controls is next per the
 [build order](docs/DESIGN.md).
 
 ## Running

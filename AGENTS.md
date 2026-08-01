@@ -31,10 +31,10 @@ files with a commit SHA when it matters; that repo moves.
 - **TypeScript on Bun**, decided by SPIKE-001 (resolved 2026-08-01):
   `@livekit/rtc-node` publishes browser-decodable E2EE audio, so there is no
   process split and no second language.
-- The **command plane** (realtime reducer, cursor persistence, `!ping` —
-  FDR-001) and the **voice plane** (`!join`/`!leave`, E2EE publish, ffmpeg
-  playback — FDR-002) are implemented and live-verified. The queue and the
-  now-playing surface are next, in build-order sequence.
+- The **command plane** (FDR-001), **voice plane** (FDR-002), and **queue +
+  yt-dlp sourcing** (`!play`/`!skip`/`!stop`/`!queue` — FDR-003) are
+  implemented and live-verified. The now-playing surface with reaction
+  controls (DESIGN step 5) is next.
 - Generated API clients are **vendored** under `vendor/chatto-api-types`
   (Apache-2.0; see its `VENDORED.md` for the source SHA and refresh steps)
   until the fork publishes `@chatto/api-types`.

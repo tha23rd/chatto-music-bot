@@ -72,12 +72,6 @@ export function decodeAudioFile(path: string): FfmpegDecode {
   return runFfmpeg(['-i', path]);
 }
 
-/** Synthesize a tone through the same decode pipeline (used when no test
- * audio file is configured). */
-export function decodeTestTone(durationSeconds: number): FfmpegDecode {
-  return runFfmpeg(['-f', 'lavfi', '-i', `sine=frequency=440:duration=${durationSeconds}`]);
-}
-
 function runFfmpeg(inputArgs: string[]): FfmpegDecode {
   const proc: ChildProcessByStdio<null, Readable, null> = spawn(
     'ffmpeg',

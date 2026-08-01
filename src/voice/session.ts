@@ -127,52 +127,5 @@ export class VoiceSession {
   }
 }
 
-/** At most one voice session per room; sessions for different rooms are
- * independent LiveKit connections. */
-export class VoiceManager {
-  readonly #api: ChattoApi;
-  readonly #livekitUrl: string | null;
-  readonly #sessions = new Map<string, VoiceSession>();
-
-  constructor(api: ChattoApi, livekitUrl: string | null) {
-    this.#api = api;
-    this.#livekitUrl = livekitUrl;
-  }
-
-  get enabled(): boolean {
-    return this.#livekitUrl !== null;
-  }
-
-  get(roomId: string): VoiceSession | undefined {
-    return this.#sessions.get(roomId);
-  }
-
-  async join(roomId: string): Promise<VoiceSession> {
-    if (!this.#livekitUrl) throw new Error('voice is not configured (LIVEKIT_URL unset)');
-    const existing = this.#sessions.get(roomId);
-    if (existing) return existing;
-    const session = new VoiceSession(roomId, this.#api);
-    this.#sessions.set(roomId, session);
-    session.onClosed = () => {
-      if (this.#sessions.get(roomId) === session) this.#sessions.delete(roomId);
-    };
-    try {
-      await session.connect(this.#livekitUrl);
-    } catch (err) {
-      await session.close({ leaveCall: true });
-      throw err;
-    }
-    return session;
-  }
-
-  async leave(roomId: string): Promise<boolean> {
-    const session = this.#sessions.get(roomId);
-    if (!session) return false;
-    await session.close({ leaveCall: true });
-    return true;
-  }
-
-  async closeAll(): Promise<void> {
-    await Promise.all([...this.#sessions.values()].map((s) => s.close({ leaveCall: true })));
-  }
-}
+// Room-level orchestration (queues, one-player-per-room) lives in
+// ../voice/player.ts; this module stays a single call's media lifecycle.

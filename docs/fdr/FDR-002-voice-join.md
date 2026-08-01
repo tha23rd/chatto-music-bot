@@ -15,8 +15,9 @@ unchanged.
 ## Behavior
 
 - `!join` in a room joins that room's voice call — starting one if none is
-  active — and plays a short test sound so joining is audibly verifiable. The
-  bot appears in the call UI like any participant.
+  active — silently; sound comes from the queue (`!play`, FDR-003). The bot
+  appears in the call UI like any participant. `!play` joins implicitly, so
+  `!join` mostly exists to summon the bot ahead of time.
 - `!leave` leaves the call. If the bot is the last participant, the call ends
   on the server's schedule, not instantly.
 - One call per room at a time; `!join` while already joined says so instead of
@@ -60,15 +61,15 @@ streams keeps CPU flat on the two-vCPU VPS.
 **Tradeoff:** Features that would listen (voice activity ducking, recording)
 would need this revisited. None are planned.
 
-### 4. Test playback is part of `!join`, not a separate command
+### 4. Joining is silent
 
-**Decision:** Joining immediately plays a short test sound (a configured file,
-or a generated tone).
-**Why:** Step 3's deliverable is *audible* end-to-end verification. A join
-that produces sound proves the entire E2EE publish path every time anyone
-uses it; a silent join proves only signaling.
-**Tradeoff:** A brief noise on every join. Goes away naturally when the queue
-replaces the test sound in step 4.
+**Decision:** `!join` produces no audio; only queue playback does.
+**Why:** With the queue in place (FDR-003), audible end-to-end verification
+comes from actually playing something; a join jingle is noise. (During step 3
+`!join` played a test tone, which was that step's whole deliverable — the
+queue replaced it.)
+**Tradeoff:** Verifying the publish path now requires a `!play`, not just a
+`!join`. The live-verify harness does exactly that.
 
 ## Platform Constraints
 

@@ -6,7 +6,7 @@ import { FileCursorStore } from './cursor-store.ts';
 import { log } from './log.ts';
 import { type ChatMessage, ProjectionState } from './realtime/reducer.ts';
 import { RealtimeSocket } from './realtime/socket.ts';
-import { VoiceManager } from './voice/session.ts';
+import { VoiceManager } from './voice/player.ts';
 
 /** The realtime stream retains at most this many rooms per connection. */
 const REALTIME_ROOM_CAP = 64;
@@ -39,9 +39,9 @@ export async function runBot(config: Config): Promise<never> {
     roomIds = roomIds.slice(0, REALTIME_ROOM_CAP);
   }
   log.info('operating rooms', { count: roomIds.length });
-  const voice = new VoiceManager(api, config.livekitUrl);
+  const voice = new VoiceManager(api, config.livekitUrl, config.dataDir);
   log.info('voice plane', { enabled: voice.enabled });
-  const commands = createCommands({ voice, testAudioPath: config.testAudioPath });
+  const commands = createCommands({ voice });
 
   const state = new ProjectionState();
 

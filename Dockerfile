@@ -4,8 +4,12 @@ FROM oven/bun:1-slim
 
 # ffmpeg decodes every audio input the voice plane plays.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
+    && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
     && rm -rf /var/lib/apt/lists/*
+
+# yt-dlp sources queue tracks. The standalone binary needs no Python; pinned
+# to a release because YouTube breakage is fixed by *upgrading*, deliberately.
+ADD --chmod=755 https://github.com/yt-dlp/yt-dlp/releases/download/2026.07.04/yt-dlp_linux /usr/local/bin/yt-dlp
 
 WORKDIR /app
 
