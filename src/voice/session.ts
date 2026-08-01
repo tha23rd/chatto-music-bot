@@ -9,6 +9,7 @@ import {
   LocalAudioTrack,
   Room,
   RoomEvent,
+  type RoomOptions,
   TrackPublishOptions,
 } from '@livekit/rtc-node';
 import type { ChattoApi } from '../chatto/api.ts';
@@ -76,22 +77,24 @@ export class VoiceSession {
       void this.close({ leaveCall: false });
     });
 
+    // livekitUrl points at the local StereoSignalProxy (see sdp-proxy.ts),
+    // which fixes the mono-downmix the SDK otherwise negotiates.
     await this.#room.connect(livekitUrl, tok.token, {
       autoSubscribe: false,
       dynacast: false,
       encryption: e2eeOptions(tok.e2eeKey),
-    });
+    } as RoomOptions);
     const track = LocalAudioTrack.createAudioTrack('music', this.#source);
     await this.#room.localParticipant?.publishTrack(
       track,
       // Music-tuned publication: the SDK defaults are speech-oriented. DTX
       // inserts silence-detection gaps and RED costs bitrate that Opus should
-      // keep; 128 kbps stereo Opus is transparent for streaming sources.
+      // keep; 192 kbps stereo Opus is transparent for streaming sources.
       new TrackPublishOptions({
         source: TrackSource.SOURCE_MICROPHONE,
         dtx: false,
         red: false,
-        audioEncoding: new AudioEncoding({ maxBitrate: 128_000n }),
+        audioEncoding: new AudioEncoding({ maxBitrate: 192_000n }),
       }),
     );
     log.info('voice track published', { roomId: this.roomId });

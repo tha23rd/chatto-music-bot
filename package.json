@@ -14,6 +14,7 @@
     "@chatto/api-types": "file:./vendor/chatto-api-types",
     "@connectrpc/connect": "1.7.0",
     "@connectrpc/connect-web": "1.7.0",
+    "@livekit/protocol": "1.50.4",
     "@livekit/rtc-ffi-bindings": "0.12.73",
     "@livekit/rtc-node": "0.13.33"
   },

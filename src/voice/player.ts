@@ -5,6 +5,7 @@ import { log } from '../log.ts';
 import type { ReactionEvent } from '../realtime/reducer.ts';
 import { downloadTrack, formatDuration, type Track } from '../sourcing/ytdlp.ts';
 import { decodeAudioFile } from './audio.ts';
+import { StereoSignalProxy } from './sdp-proxy.ts';
 import { VoiceSession } from './session.ts';
 
 /** Upper bound on queued tracks per room; enqueue past this is refused. */
@@ -281,6 +282,9 @@ export class VoiceManager {
   readonly #cacheDir: string;
   readonly #selfUserId: string;
   readonly #players = new Map<string, RoomPlayer>();
+  /** Sessions connect through this local proxy so the SFU's answer carries
+   * stereo Opus params — see sdp-proxy.ts for why. */
+  readonly #proxy = new StereoSignalProxy();
 
   constructor(api: ChattoApi, livekitUrl: string | null, dataDir: string, selfUserId: string) {
     this.#api = api;
@@ -306,7 +310,7 @@ export class VoiceManager {
       const created: RoomPlayer = new RoomPlayer({
         roomId,
         api: this.#api,
-        livekitUrl: this.#livekitUrl,
+        livekitUrl: this.#proxy.start(this.#livekitUrl),
         cacheDir: this.#cacheDir,
         selfUserId: this.#selfUserId,
       });
@@ -334,5 +338,6 @@ export class VoiceManager {
 
   async closeAll(): Promise<void> {
     await Promise.all([...this.#players.values()].map((p) => p.close({ leaveCall: true })));
+    this.#proxy.stop();
   }
 }

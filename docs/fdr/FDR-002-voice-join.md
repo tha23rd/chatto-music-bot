@@ -45,13 +45,28 @@ scale.
 
 **Decision:** All audio goes through one ffmpeg decode to a single wire
 format — 48 kHz **stereo** s16le — framed and fed to the SDK's paced audio
-source, published with music-tuned Opus settings (128 kbps, DTX and RED off).
+source, published with music-tuned Opus settings (192 kbps, DTX and RED off).
 **Why:** One format means one framing implementation (the unit-testable part)
 and no per-source audio bugs; ffmpeg's input universality is the whole
 sourcing strategy. Stereo and the encoder overrides exist because the SDK's
 defaults are speech-tuned and audibly degraded music.
 **Tradeoff:** An ffmpeg process per playback, and double the PCM volume of
 mono. Fine for a music bot.
+
+### 5. A local signaling proxy fixes stereo negotiation
+
+**Decision:** Voice sessions connect to LiveKit through an in-process
+WebSocket proxy that adds `stereo=1;sprop-stereo=1` to the Opus fmtp of the
+SFU's *answer* on its way to the SDK.
+**Why:** libwebrtc configures its Opus encoder from the remote answer. The
+Rust SDK never offers stereo in the standard topology, the SFU mirrors the
+offer, and the encoder silently downmixed our stereo source to mono —
+measured with a distinct-tone-per-channel signal, then re-measured at ~90 dB
+channel separation with the proxy in place. No SDK option, publish flag, or
+server config reaches this; rewriting one SDP line in transit does.
+**Tradeoff:** A protocol-aware shim that must forward the signal socket
+faithfully (headers carry the auth). It is deliberately deletable: the day
+`rust-sdks` signals stereo for multichannel sources, the proxy goes.
 
 ### 3. Publish-only membership
 
@@ -92,6 +107,11 @@ queue replaced it.)
   upgrades are deliberate, live-verified events.
 - **Bun runs the N-API FFI addon.** Verified live end to end; a Bun upgrade
   that breaks N-API would take the voice plane down while chat keeps working.
+- **The Rust SDK authenticates LiveKit signaling via request headers**, not
+  the URL query — anything sitting between the bot and the SFU (the stereo
+  proxy) must forward them.
+- **Stereo depends on the signaling proxy** (decision 5). If LiveKit's SDP
+  shapes change or `rust-sdks` starts signaling stereo itself, revisit.
 
 ## Related
 
