@@ -6,12 +6,16 @@
 # Dependencies
 node_modules/
 target/
-vendor/
 
 # Build output
 dist/
 build/
 *.tsbuildinfo
+# … but the vendored @chatto/api-types dist is source, not build output
+!vendor/chatto-api-types/dist/
+
+# Runtime state (resume cursor, etc.)
+data/
 
 # Media cache / spike scratch
 cache/

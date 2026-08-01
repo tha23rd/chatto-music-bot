@@ -15,8 +15,8 @@ not the server.
   platform capability exists.**
 - [docs/DESIGN.md](docs/DESIGN.md) — target architecture, interaction design,
   build order.
-- [docs/SPIKE-001-livekit-e2ee.md](docs/SPIKE-001-livekit-e2ee.md) — the open
-  blocking question.
+- [docs/SPIKE-001-livekit-e2ee.md](docs/SPIKE-001-livekit-e2ee.md) — the
+  resolved language-deciding spike: E2EE key mapping and rtc-node sharp edges.
 - [deploy/compose.snippet.yml](deploy/compose.snippet.yml) — deployment shape.
 - `.agents/skills/**` — workflow skills. Use them when the task names one or
   clearly matches one.
@@ -28,11 +28,16 @@ files with a commit SHA when it matters; that repo moves.
 
 ## Project Status
 
-- **Design only.** There is no runtime code and no chosen language.
-- Everything is blocked on SPIKE-001, which determines whether the bot can be
-  written in TypeScript or must use Rust for the voice plane. **Do not scaffold
-  an application skeleton before it resolves.**
-- Nothing is deployed. There are no users and no production data.
+- **TypeScript on Bun**, decided by SPIKE-001 (resolved 2026-08-01):
+  `@livekit/rtc-node` publishes browser-decodable E2EE audio, so there is no
+  process split and no second language.
+- The **command plane is implemented and live-verified** (realtime reducer,
+  cursor persistence, `!ping` — DESIGN.md step 2, FDR-001). Voice join, the
+  queue, and the now-playing surface are next, in build-order sequence.
+- Generated API clients are **vendored** under `vendor/chatto-api-types`
+  (Apache-2.0; see its `VENDORED.md` for the source SHA and refresh steps)
+  until the fork publishes `@chatto/api-types`.
+- Nothing is deployed yet. There are no users and no production data.
 - This bot targets a *fork* of Chatto that tracks upstream. Assume the server
   moves underneath you.
 

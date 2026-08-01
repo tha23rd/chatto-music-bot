@@ -1,0 +1,21 @@
+repos:
+  - repo: local
+    hooks:
+      - id: biome
+        name: biome check
+        entry: bunx biome check --no-errors-on-unmatched
+        language: system
+        types_or: [ts, json]
+        exclude: ^vendor/
+      - id: typecheck
+        name: tsc --noEmit
+        entry: bunx tsc --noEmit
+        language: system
+        pass_filenames: false
+        files: \.(ts|json)$
+      - id: tests
+        name: bun test
+        entry: bun test
+        language: system
+        pass_filenames: false
+        files: ^(src|test)/

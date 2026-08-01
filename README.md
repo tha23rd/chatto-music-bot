@@ -4,8 +4,20 @@ A music bot for [Chatto](https://github.com/chattocorp/chatto) — joins a room'
 voice call, plays queued audio, and exposes transport controls through ordinary
 chat messages and reactions.
 
-**Status: design only.** No runtime code yet. The implementation language is
-deliberately undecided; see [SPIKE-001](docs/SPIKE-001-livekit-e2ee.md).
+**Status: command plane running.** TypeScript on Bun, decided by
+[SPIKE-001](docs/SPIKE-001-livekit-e2ee.md) (resolved: `@livekit/rtc-node`
+publishes browser-decodable E2EE audio). The bot currently connects to the
+realtime stream, reduces the projection feed, and answers `!ping`; voice and
+the queue are next per the [build order](docs/DESIGN.md).
+
+## Running
+
+```sh
+make install
+cp .env.example .env       # fill in CHATTO_URL and CHATTO_TOKEN
+make run                   # or: bun run src/index.ts
+make check test            # biome + tsc + bun test
+```
 
 ## Why this repo exists separately
 
@@ -51,8 +63,10 @@ The bot is a normal Chatto user account holding a bearer token. It:
 3. Joins voice with `VoiceCallService.JoinCall` + `GetCallToken`, then publishes
    an Opus track to LiveKit.
 
-Step 3 is gated on an unresolved question about LiveKit end-to-end encryption.
-Read [SPIKE-001](docs/SPIKE-001-livekit-e2ee.md) before writing any code.
+Steps 1–2 are implemented (`src/`). Step 3's E2EE question is resolved —
+see [SPIKE-001](docs/SPIKE-001-livekit-e2ee.md) for the key mapping and the
+sharp edges the voice plane implementation must respect. Generated API clients
+are vendored under `vendor/chatto-api-types` (see its `VENDORED.md`).
 
 ## License
 
