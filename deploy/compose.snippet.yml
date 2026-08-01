@@ -36,8 +36,9 @@ services:
       # reach through room membership in the Chatto UI).
       #MUSIC_BOT_ROOM_IDS: ""
 
-      # Voice plane (DESIGN step 3) will need LiveKit reachable directly:
-      #LIVEKIT_URL: "ws://livekit:7880"
+      # LiveKit signaling for the voice plane, reached directly (GetCallToken
+      # carries no URL). Unset = voice commands reply "not configured".
+      LIVEKIT_URL: "ws://livekit:7880"
 
     depends_on:
       chatto:

@@ -4,11 +4,12 @@ A music bot for [Chatto](https://github.com/chattocorp/chatto) — joins a room'
 voice call, plays queued audio, and exposes transport controls through ordinary
 chat messages and reactions.
 
-**Status: command plane running.** TypeScript on Bun, decided by
+**Status: command + voice planes running.** TypeScript on Bun, decided by
 [SPIKE-001](docs/SPIKE-001-livekit-e2ee.md) (resolved: `@livekit/rtc-node`
-publishes browser-decodable E2EE audio). The bot currently connects to the
-realtime stream, reduces the projection feed, and answers `!ping`; voice and
-the queue are next per the [build order](docs/DESIGN.md).
+publishes browser-decodable E2EE audio). The bot reduces the realtime
+projection feed, answers `!ping`, and `!join`s voice calls publishing E2EE
+audio (FDR-001, FDR-002); the queue and `!play` are next per the
+[build order](docs/DESIGN.md).
 
 ## Running
 
@@ -63,10 +64,10 @@ The bot is a normal Chatto user account holding a bearer token. It:
 3. Joins voice with `VoiceCallService.JoinCall` + `GetCallToken`, then publishes
    an Opus track to LiveKit.
 
-Steps 1–2 are implemented (`src/`). Step 3's E2EE question is resolved —
-see [SPIKE-001](docs/SPIKE-001-livekit-e2ee.md) for the key mapping and the
-sharp edges the voice plane implementation must respect. Generated API clients
-are vendored under `vendor/chatto-api-types` (see its `VENDORED.md`).
+Steps 1–3 are implemented (`src/`), including E2EE voice publishing — see
+[SPIKE-001](docs/SPIKE-001-livekit-e2ee.md) for the key mapping and
+[FDR-002](docs/fdr/FDR-002-voice-join.md) for its sharp edges. Generated API
+clients are vendored under `vendor/chatto-api-types` (see its `VENDORED.md`).
 
 ## License
 

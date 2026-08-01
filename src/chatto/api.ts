@@ -1,6 +1,7 @@
 import { MessageService } from '@chatto/api-types/api/v1/messages_connect';
 import { RoomDirectoryService } from '@chatto/api-types/api/v1/room_directory_connect';
 import { ViewerService } from '@chatto/api-types/api/v1/viewer_connect';
+import { VoiceCallService } from '@chatto/api-types/api/v1/voice_calls_connect';
 import { createPromiseClient, type PromiseClient } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 
@@ -14,6 +15,7 @@ export class ChattoApi {
   readonly messages: PromiseClient<typeof MessageService>;
   readonly viewer: PromiseClient<typeof ViewerService>;
   readonly roomDirectory: PromiseClient<typeof RoomDirectoryService>;
+  readonly voice: PromiseClient<typeof VoiceCallService>;
 
   constructor(baseUrl: string, token: string) {
     const transport = createConnectTransport({
@@ -28,6 +30,7 @@ export class ChattoApi {
     this.messages = createPromiseClient(MessageService, transport);
     this.viewer = createPromiseClient(ViewerService, transport);
     this.roomDirectory = createPromiseClient(RoomDirectoryService, transport);
+    this.voice = createPromiseClient(VoiceCallService, transport);
   }
 
   /** The bot's own user ID; used to ignore its own messages. */

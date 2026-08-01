@@ -1,0 +1,99 @@
+# FDR-002: Voice Join
+
+**Status:** Active
+**Last reviewed:** 2026-08-01
+
+## Overview
+
+Voice join is the bot's entry into a room's end-to-end-encrypted voice call:
+`!join` puts the bot into the call as an ordinary participant publishing an
+audio track, `!leave` takes it out. It exists as its own feature (ahead of the
+queue and `!play`) because E2EE publishing is the platform-riskiest part of the
+bot; everything the queue later plays flows through this join/publish path
+unchanged.
+
+## Behavior
+
+- `!join` in a room joins that room's voice call — starting one if none is
+  active — and plays a short test sound so joining is audibly verifiable. The
+  bot appears in the call UI like any participant.
+- `!leave` leaves the call. If the bot is the last participant, the call ends
+  on the server's schedule, not instantly.
+- One call per room at a time; `!join` while already joined says so instead of
+  reconnecting. Calls in different rooms are independent.
+- If the bot's media connection drops, it leaves cleanly rather than lingering
+  as a silent ghost participant; `!join` re-enters.
+- Deployments without a configured LiveKit URL get a clear "voice is not
+  configured" reply instead of a failure.
+
+## Design Decisions
+
+### 1. Sessions are single-use because keys are per-call
+
+**Decision:** A voice session is created at `!join` and destroyed at `!leave`
+or disconnect; rejoining always builds a new connection with a fresh
+`GetCallToken`.
+**Why:** The E2EE key is minted per call. Reusing a connection (or a cached
+key) across call boundaries would decrypt to noise for everyone. Single-use
+sessions make key rotation a non-event — verified live: leave, call end,
+rejoin on a new call ID decodes cleanly.
+**Tradeoff:** Rejoin pays full connection setup each time. Irrelevant at this
+scale.
+
+### 2. One decode pipeline: everything is a file to ffmpeg
+
+**Decision:** All audio — the test sound today, queue items later — goes
+through one ffmpeg decode to a single wire format (48 kHz mono s16le), framed
+and fed to the SDK's paced audio source.
+**Why:** One format means one framing implementation (the unit-testable part)
+and no per-source audio bugs. ffmpeg's input universality is the whole
+sourcing strategy for step 4.
+**Tradeoff:** An ffmpeg process per playback. Fine for a music bot; it was
+never going to shell out less.
+
+### 3. Publish-only membership
+
+**Decision:** The bot joins with subscriptions disabled — it publishes audio
+and receives none.
+**Why:** It has no use for inbound audio, and not decrypting N participant
+streams keeps CPU flat on the two-vCPU VPS.
+**Tradeoff:** Features that would listen (voice activity ducking, recording)
+would need this revisited. None are planned.
+
+### 4. Test playback is part of `!join`, not a separate command
+
+**Decision:** Joining immediately plays a short test sound (a configured file,
+or a generated tone).
+**Why:** Step 3's deliverable is *audible* end-to-end verification. A join
+that produces sound proves the entire E2EE publish path every time anyone
+uses it; a silent join proves only signaling.
+**Tradeoff:** A brief noise on every join. Goes away naturally when the queue
+replaces the test sound in step 4.
+
+## Platform Constraints
+
+- **Mandatory voice E2EE.** The key from `GetCallToken` is a passphrase run
+  through PBKDF2 with livekit-client's default salt; the bot must match that
+  derivation exactly (see SPIKE-001, including the FFI fields rtc-node's types
+  omit). If the frontend ever changes provider or derivation, the bot emits
+  noise until matched.
+- **`JoinCall` before `GetCallToken`** — the token RPC fails
+  `FAILED_PRECONDITION` unless a call is active, and `JoinCall` is what makes
+  one active.
+- **No LiveKit URL in the API.** `GetCallToken` returns token/key/call-ID
+  only; the SFU address is deployment configuration (`LIVEKIT_URL`).
+- **Call lifetime is server-owned.** Calls persist briefly after the last
+  participant leaves; "rejoin" within that window is the *same* call and key.
+  The bot doesn't need to care — but tests do.
+- **`@livekit/rtc-node` is pinned exactly** (with its FFI bindings package).
+  The E2EE options rely on proto2-required fields absent from its TS types;
+  upgrades are deliberate, live-verified events.
+- **Bun runs the N-API FFI addon.** Verified live end to end; a Bun upgrade
+  that breaks N-API would take the voice plane down while chat keeps working.
+
+## Related
+
+- **ADRs:** none yet.
+- **FDRs:** [FDR-001](FDR-001-command-plane.md) delivers the commands that
+  drive this. FDR-003 (queue & sourcing) will build on the playback pipeline.
+- [SPIKE-001](../SPIKE-001-livekit-e2ee.md) — the E2EE recipe this implements.

@@ -31,13 +31,16 @@ files with a commit SHA when it matters; that repo moves.
 - **TypeScript on Bun**, decided by SPIKE-001 (resolved 2026-08-01):
   `@livekit/rtc-node` publishes browser-decodable E2EE audio, so there is no
   process split and no second language.
-- The **command plane is implemented and live-verified** (realtime reducer,
-  cursor persistence, `!ping` — DESIGN.md step 2, FDR-001). Voice join, the
-  queue, and the now-playing surface are next, in build-order sequence.
+- The **command plane** (realtime reducer, cursor persistence, `!ping` —
+  FDR-001) and the **voice plane** (`!join`/`!leave`, E2EE publish, ffmpeg
+  playback — FDR-002) are implemented and live-verified. The queue and the
+  now-playing surface are next, in build-order sequence.
 - Generated API clients are **vendored** under `vendor/chatto-api-types`
   (Apache-2.0; see its `VENDORED.md` for the source SHA and refresh steps)
   until the fork publishes `@chatto/api-types`.
-- Nothing is deployed yet. There are no users and no production data.
+- The bot **is deployed** next to the production Chatto on the operator's VPS
+  (digest-pinned image, singleton container; see `deploy/README.md`). Treat
+  main as shippable.
 - This bot targets a *fork* of Chatto that tracks upstream. Assume the server
   moves underneath you.
 

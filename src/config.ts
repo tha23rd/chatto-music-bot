@@ -12,6 +12,11 @@ export interface Config {
   /** Messages older than this are never treated as commands (guards against
    * replayed history triggering stale replies). */
   commandMaxAgeMs: number;
+  /** LiveKit signaling URL for the voice plane. GetCallToken does not carry
+   * one, so it must be configured; null disables voice commands. */
+  livekitUrl: string | null;
+  /** Audio file for `!join`'s test playback. null → a generated 440 Hz tone. */
+  testAudioPath: string | null;
 }
 
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
@@ -34,5 +39,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     dataDir: env['MUSIC_BOT_DATA_DIR'] ?? './data',
     roomIds: roomIds && roomIds.length > 0 ? roomIds : null,
     commandMaxAgeMs: 5 * 60 * 1000,
+    livekitUrl: env['LIVEKIT_URL'] ?? null,
+    testAudioPath: env['MUSIC_BOT_TEST_AUDIO'] ?? null,
   };
 }

@@ -2,6 +2,11 @@
 # whose native FFI binary does not target musl. Do not switch to alpine.
 FROM oven/bun:1-slim
 
+# ffmpeg decodes every audio input the voice plane plays.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Dependency layer. The vendored @chatto/api-types is a file: dependency, so it

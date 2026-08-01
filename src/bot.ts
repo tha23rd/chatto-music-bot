@@ -1,11 +1,12 @@
 import { ChattoApi } from './chatto/api.ts';
 import { parseCommand } from './commands/parser.ts';
-import { commands } from './commands/registry.ts';
+import { createCommands } from './commands/registry.ts';
 import type { Config } from './config.ts';
 import { FileCursorStore } from './cursor-store.ts';
 import { log } from './log.ts';
 import { type ChatMessage, ProjectionState } from './realtime/reducer.ts';
 import { RealtimeSocket } from './realtime/socket.ts';
+import { VoiceManager } from './voice/session.ts';
 
 /** The realtime stream retains at most this many rooms per connection. */
 const REALTIME_ROOM_CAP = 64;
@@ -38,6 +39,9 @@ export async function runBot(config: Config): Promise<never> {
     roomIds = roomIds.slice(0, REALTIME_ROOM_CAP);
   }
   log.info('operating rooms', { count: roomIds.length });
+  const voice = new VoiceManager(api, config.livekitUrl);
+  log.info('voice plane', { enabled: voice.enabled });
+  const commands = createCommands({ voice, testAudioPath: config.testAudioPath });
 
   const state = new ProjectionState();
 
@@ -63,6 +67,8 @@ export async function runBot(config: Config): Promise<never> {
         roomId: message.roomId,
         error: err instanceof Error ? err.message : String(err),
       });
+      // Details stay in the log; the room only learns that it failed.
+      await api.postMessage(message.roomId, `!${parsed.name} failed`).catch(() => {});
     }
   };
 
@@ -91,14 +97,15 @@ export async function runBot(config: Config): Promise<never> {
   });
 
   socket.start();
-  process.on('SIGINT', () => shutdown(socket));
-  process.on('SIGTERM', () => shutdown(socket));
+  process.on('SIGINT', () => void shutdown(socket, voice));
+  process.on('SIGTERM', () => void shutdown(socket, voice));
 
   return fatalPromise;
 }
 
-function shutdown(socket: RealtimeSocket): void {
+async function shutdown(socket: RealtimeSocket, voice: VoiceManager): Promise<void> {
   log.info('shutting down');
   socket.stop();
+  await voice.closeAll().catch(() => {});
   process.exit(0);
 }
