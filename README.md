@@ -30,10 +30,15 @@ It lives outside the Chatto server repo because:
 
 | Document | Purpose |
 |---|---|
+| [AGENTS.md](AGENTS.md) | Repo-wide rules for agents (`CLAUDE.md` symlinks here) |
 | [docs/FINDINGS.md](docs/FINDINGS.md) | What Chatto's API actually supports today, with evidence |
 | [docs/DESIGN.md](docs/DESIGN.md) | Target architecture and build order |
 | [docs/SPIKE-001-livekit-e2ee.md](docs/SPIKE-001-livekit-e2ee.md) | The blocking unknown; decides the language |
 | [deploy/compose.snippet.yml](deploy/compose.snippet.yml) | Service definition to merge into a Chatto stack |
+
+Workflow skills live in `.agents/skills/`, with `.claude/skills` symlinked there
+to mirror the Chatto repo: `adr`, `fdr`, and `music-bot-live-verify` — the last
+of which is the harness for SPIKE-001.
 
 ## Quick orientation
 
