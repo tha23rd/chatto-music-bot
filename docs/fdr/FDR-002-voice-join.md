@@ -24,6 +24,11 @@ unchanged.
   reconnecting. Calls in different rooms are independent.
 - If the bot's media connection drops, it leaves cleanly rather than lingering
   as a silent ghost participant; `!join` re-enters.
+- If the bot is alone in the call for 2 continuous minutes (everyone left, or
+  it was summoned into an empty call), it leaves on its own. Anyone joining
+  during the countdown cancels it; the call emptying again restarts it from
+  zero. Emptiness is read from LiveKit participant events, so it reflects the
+  media room, not Chatto-side call state.
 - Deployments without a configured LiveKit URL get a clear "voice is not
   configured" reply instead of a failure.
 
@@ -87,7 +92,20 @@ queue replaced it.)
 **Tradeoff:** Verifying the publish path now requires a `!play`, not just a
 `!join`. The live-verify harness does exactly that.
 
-## Platform Constraints
+### 6. Auto-leave watches LiveKit participants, not Chatto call state
+
+**Decision:** The empty-call countdown (2 minutes alone → leave) is driven by
+rtc-node's `ParticipantConnected`/`ParticipantDisconnected` events on the
+already-open room connection, seeded once after connect. The countdown itself
+is a pure clock-injectable unit (`empty-call-timer.ts`) so the arm/cancel/
+restart semantics are unit-tested without LiveKit.
+**Why:** The realtime stream deliberately drops call events, so the Chatto-side
+alternative is polling `ListCallParticipants` — extra RPCs to approximate what
+the media room already pushes for free. The media room is also the truth that
+matters: it is who would actually hear the bot.
+**Tradeoff:** If someone is "in the call" per Chatto but not connected to the
+SFU, the bot counts them as absent. That state is transient and self-corrects
+when they connect.
 
 - **Mandatory voice E2EE.** The key from `GetCallToken` is a passphrase run
   through PBKDF2 with livekit-client's default salt; the bot must match that
