@@ -115,12 +115,15 @@ Do not scaffold an application skeleton before the spike resolves.
 
 ## Build order
 
-1. **[SPIKE-001](SPIKE-001-livekit-e2ee.md)** — publish an E2EE sine wave into a
-   real Chatto call. Binary outcome; decides the language.
-2. **Command plane** — connect, reduce, respond to `!ping`. No audio.
-3. **Voice join** — join a call, publish a fixed audio file end to end.
-4. **Queue and sourcing** — `yt-dlp`/`ffmpeg`, queue state, `!play`.
-5. **Now-playing surface** — edited message plus reaction controls.
+Steps 1–5 are **done** (2026-08-01), each live-verified and deployed; see the
+FDRs for what was actually built.
+
+1. ~~**[SPIKE-001](SPIKE-001-livekit-e2ee.md)**~~ — resolved: TypeScript via
+   `@livekit/rtc-node`.
+2. ~~**Command plane**~~ — FDR-001.
+3. ~~**Voice join**~~ — FDR-002 (including the stereo signaling proxy).
+4. ~~**Queue and sourcing**~~ — FDR-003.
+5. ~~**Now-playing surface**~~ — FDR-004.
 6. **Extract** the reducer and auth into a shared client library, once the
    casino bot needs it. Not before.
 

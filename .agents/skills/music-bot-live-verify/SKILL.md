@@ -105,46 +105,51 @@ The bot must be a **member of the room** it operates in. `JoinCall`,
 `GetCallToken`, and timeline hydration all require membership, and the failure
 mode is `PERMISSION_DENIED`, not a helpful message.
 
-## 5. Put a browser in the call
+## 5. Run the bot
 
-Use `mcp__chrome-devtools__*`. Prefer `take_snapshot` (a11y tree with `uid`s)
-over screenshots for finding elements.
+```sh
+CHATTO_URL=http://localhost:4000 \
+CHATTO_TOKEN=<token from step 4> \
+LIVEKIT_URL=ws://localhost:4005 \
+MUSIC_BOT_DATA_DIR=/tmp/musicbot-data \
+bun run src/index.ts
+# Expect: authenticated → operating rooms → voice plane enabled=true
+#         → realtime caught up; live
+```
 
-1. `navigate_page` to `http://localhost:4000`, log in as `alice` / `foobar123`
-   (fields: "Username or Email", "Password", then "Sign In").
-2. Join a normal room and invite/add `musicbot` to it.
-3. Start a voice call from the room UI.
+Add `musicbot` to the room under test (membership is the access control; the
+seeded universal rooms already count). The bot starts calls itself —
+`JoinCall` is what makes a call active, so nothing needs to pre-join.
 
-**A call must be active before `GetCallToken` will succeed.** Either the browser
-starts it, or the bot's own `JoinCall` does — `JoinCall` is what makes a call
-active, so the bot can bootstrap one alone if nothing else is in the room.
+## 6. Verify with the harness
 
-Grant the browser microphone permission when prompted, or the call UI will not
-fully initialise.
-
-## 6. Run the bot and verify
-
-Start the bot against `CHATTO_URL=http://localhost:4000` and
-`LIVEKIT_URL=ws://localhost:7880` with the token from step 4.
+The measurement tooling lives in [`tools/verify/`](../../../tools/verify/README.md)
+(setup instructions there — bundle the page, write `state.json`, start
+`serve.mjs`). Headless Chrome via `playwright-core` + system
+`google-chrome`; MCP browsers can't reach localhost.
 
 Verify, in order of how much they tell you:
 
-- **Audio is audible and clean in the browser.** For SPIKE-001, publish a 440 Hz
-  sine wave — garbled output is instantly distinguishable from correct output in
-  a way that music is not.
-- **The bot appears as a participant** in the call UI with its display name.
-- **No E2EE errors in the console.** Check with
-  `mcp__chrome-devtools__list_console_messages`. The frontend already
-  pattern-matches these — see the
-  `/e2ee|cryptor|encoded transform|insertable stream/i` guard at
+- **The decoded audio measures right.** `drive-voice.mjs '!play
+  http://localhost:8123/<test>.wav' '▶'` then `drive-verifier.mjs` — a clean
+  439.5 Hz FFT peak (2.93 Hz bins) is a pass. For anything touching channels
+  or encoding, use the L=440/R=880 stereo file with `drive-stereo.mjs`: both
+  tones in both channels means a mono downmix crept back in.
+- **The bot appears as a participant** in the call UI (`drive-chatto.mjs`
+  screenshots and FFTs inside a real frontend session).
+- **No E2EE errors in the console.** The frontend pattern-matches these — see
+  the `/e2ee|cryptor|encoded transform|insertable stream/i` guard at
   `apps/frontend/src/lib/state/server/voiceCall.svelte.ts:159`.
+  `drive-verifier.mjs` prints matching console lines.
 
 A participant that joins and appears but sounds like static means the key
-provider is wired and the frame cryptor is not. That is a meaningfully different
-failure from not connecting at all — record which one you got.
+provider is wired and the frame cryptor is not. Silence with a healthy
+connection usually means encoder/negotiation, not crypto. Record which one
+you got.
 
-For the command plane, assert on the rendered DOM rather than on the bot's own
-logs; the bot believing it sent a message proves nothing about delivery.
+For the command plane, assert on the rendered DOM (`drive-voice.mjs`,
+`drive-ping.mjs`) rather than on the bot's own logs; the bot believing it sent
+a message proves nothing about delivery.
 
 ## 7. Clean up
 
@@ -164,8 +169,8 @@ gitignored runtime artifacts — never commit them.
 
 ## Notes
 
-- Hard tool deps: Go, Node 22 + pnpm, `mise`, and whatever the bot's own runtime
-  turns out to be once SPIKE-001 resolves.
+- Hard tool deps: Go, Node 22 + pnpm, `mise`, Bun (the bot's runtime), ffmpeg,
+  yt-dlp, and `google-chrome` + `playwright-core` for the harness.
 - This skill verifies behavior. It does not replace the bot's own test suite.
 - Screenshots, if needed for a PR, go in a gitignored scratch directory — never
   commit image binaries.

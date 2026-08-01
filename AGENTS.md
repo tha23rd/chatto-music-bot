@@ -20,6 +20,8 @@ not the server.
 - [deploy/compose.snippet.yml](deploy/compose.snippet.yml) — deployment shape.
 - `.agents/skills/**` — workflow skills. Use them when the task names one or
   clearly matches one.
+- [tools/verify/](tools/verify/README.md) — the live-verification harness the
+  `music-bot-live-verify` skill drives (browser FFT, frontend drivers).
 - `docs/adr/INDEX.md`, `docs/fdr/INDEX.md` — decisions and features, once they
   exist.
 

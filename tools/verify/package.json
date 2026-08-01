@@ -1,8 +1,8 @@
 {
-  "name": "spike-001-verifier",
+  "name": "music-bot-verify-harness",
   "private": true,
   "type": "module",
-  "description": "SPIKE-001 throwaway verifier: FFT the decoded E2EE audio in a real browser",
+  "description": "Live-verification harness: FFT-verifies decoded E2EE audio in a real browser and drives the Chatto frontend",
   "dependencies": {
     "livekit-client": "2.18.10"
   },

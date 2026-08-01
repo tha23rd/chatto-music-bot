@@ -1,9 +1,0 @@
-{
-  "name": "spike-001-bot",
-  "private": true,
-  "type": "module",
-  "description": "SPIKE-001 throwaway publisher: E2EE 440 Hz sine into a Chatto voice call",
-  "dependencies": {
-    "@livekit/rtc-node": "0.13.33"
-  }
-}

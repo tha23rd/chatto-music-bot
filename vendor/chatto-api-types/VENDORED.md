@@ -6,7 +6,9 @@ Publishing it is tracked as a fork change; when that lands, this directory is
 replaced by a normal registry dependency.
 
 - **Source:** `tha23rd/chatto` @ `0a25d5127b966d2bb122de6417aa30546afac686`
-  (`packages/api-types`, built `dist/` output, source maps stripped)
+  (`packages/api-types`, built `dist/` output, source maps stripped).
+  Re-verified byte-identical against `1e899220` on 2026-08-01 — no proto or
+  generated-source changes in between.
 - **License:** Apache-2.0 (generated clients are explicitly safe to vendor —
   see AGENTS.md "License Metadata")
 - **Runtime dependency:** `@bufbuild/protobuf@1.10.0` (must stay pinned to the

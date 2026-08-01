@@ -1,8 +1,0 @@
-# state.json holds bearer tokens — never commit it
-state.json
-node_modules/
-dist/
-shots/
-*.log
-bun.lock
-package-lock.json

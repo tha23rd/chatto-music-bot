@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 
 const dir = new URL('.', import.meta.url);
-const state = JSON.parse(readFileSync(new URL('../bot/state.json', dir)));
+const state = JSON.parse(readFileSync(new URL('./state.json', dir)));
 const pub = JSON.stringify({
   base: state.base,
   roomId: state.roomId,

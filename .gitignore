@@ -37,3 +37,7 @@ npm-debug.log*
 # Headless Chrome scratch droppings
 .com.google.Chrome.*
 com.google.Chrome.*/
+
+# Verify harness runtime state (tokens) and outputs
+tools/verify/state.json
+tools/verify/shots/

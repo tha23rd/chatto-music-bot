@@ -150,3 +150,30 @@ Two caveats:
 - Versioned in lockstep with the server (`0.4.0-beta.4` at time of survey).
   Clients should gate on `ServerDiscoveryService.GetServer` protocol
   capabilities rather than pinning a server version.
+
+## Implementation-validated addendum (2026-08-01, verified through `1e899220`)
+
+Everything above held up during implementation. Facts the survey did not
+capture, discovered the hard way and load-bearing for any future client:
+
+- **The ConnectRPC mount prefix is `/api/connect/`** — e.g.
+  `POST /api/connect/chatto.api.v1.MessageService/CreateMessage` with
+  `Authorization: Bearer` and a JSON or binary body.
+- **Reactions speak gemoji shortcode names, not Unicode.** `AddReaction` with
+  `"⏭️"` fails `invalid_argument: unsupported emoji`; `"next_track_button"`
+  works, and realtime reaction events carry the same shortcodes
+  (`cli/internal/core/emoji.go`).
+- **Realtime reaction changes ride timeline upserts**
+  (`room_timeline_event_upsert.reaction_change`), not a standalone projection
+  operation.
+- **`Message.id` is the stable message *event* ID**, directly usable for
+  `UpdateMessage` and `AddReaction` from the `CreateMessage` response.
+- **`GetCallToken` carries no LiveKit URL**; clients must know the SFU address
+  out of band.
+- **LiveKit stereo publishing needs help.** The Rust SDK (and therefore
+  `@livekit/rtc-node`) never signals `stereo=1` in its publisher offer, the
+  SFU's answer mirrors the offer, and libwebrtc then encodes mono. The bot
+  works around it with a local signaling proxy (FDR-002 decision 5).
+- Resume-cursor rejection arrives as a realtime `error` frame
+  (`invalid_cursor` / `cursor_expired` / `replay_limit_exceeded`) followed by
+  a close; re-subscribing without a cursor yields the compacted reset.

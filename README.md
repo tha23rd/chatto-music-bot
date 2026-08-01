@@ -7,9 +7,10 @@ chat messages and reactions.
 **Status: feature-complete for the original design.** TypeScript on Bun,
 decided by [SPIKE-001](docs/SPIKE-001-livekit-e2ee.md). Commands:
 `!play <url|search>`, `!skip`, `!pause`/`!resume`, `!stop`, `!queue`, `!join`,
-`!leave`, `!ping` — plus an edited-in-place now-playing message with ⏯ ⏭ ⏹
-reaction controls (FDR-001…004). All five [build order](docs/DESIGN.md) steps
-are implemented; remaining work is polish and the open questions in DESIGN.
+`!leave`, `!ping`, `!help` — plus an edited-in-place now-playing message with
+⏯ ⏭ ⏹ reaction controls (FDR-001…004). All five
+[build order](docs/DESIGN.md) steps are implemented and deployed; remaining
+work is polish and the open questions in DESIGN.
 
 ## Running
 
@@ -48,6 +49,7 @@ It lives outside the Chatto server repo because:
 | [docs/DESIGN.md](docs/DESIGN.md) | Target architecture and build order |
 | [docs/SPIKE-001-livekit-e2ee.md](docs/SPIKE-001-livekit-e2ee.md) | The blocking unknown; decides the language |
 | [deploy/compose.snippet.yml](deploy/compose.snippet.yml) | Service definition to merge into a Chatto stack |
+| [tools/verify/](tools/verify/README.md) | Live-verification harness (browser FFT + frontend drivers) |
 
 Workflow skills live in `.agents/skills/`, with `.claude/skills` symlinked there
 to mirror the Chatto repo: `adr`, `fdr`, and `music-bot-live-verify` — the last

@@ -107,7 +107,9 @@ frontend pins), `livekit-server` 1.13.4, Node 20, Chatto fork `0bc214a8`.
 
 ### Evidence
 
-Spike code lives in [`spike/`](../spike/README.md). The bot logged in as a
+Spike code lived in `spike/` (removed once the real implementation landed —
+see git history at `025fa75`; the maintained successor of its FFT verifier is
+[`tools/verify/`](../tools/verify/README.md)). The bot logged in as a
 normal user, called `JoinCall` → `GetCallToken`, connected to LiveKit with the
 `e2ee_key`, and published a 440 Hz sine at amplitude 0.25. Verification was
 FFT-based, not by ear — all three success criteria met:
