@@ -51,11 +51,11 @@ export async function runBot(config: Config): Promise<never> {
     if (Date.now() - message.createdAtMs > config.commandMaxAgeMs) return;
     const parsed = parseCommand(message.body);
     if (!parsed) return;
-    const handler = commands.get(parsed.name);
-    if (!handler) return;
+    const spec = commands.get(parsed.name);
+    if (!spec) return;
     log.info('command', { name: parsed.name, roomId: message.roomId, eventId: message.eventId });
     try {
-      await handler({
+      await spec.handler({
         roomId: message.roomId,
         actorId: message.actorId,
         args: parsed.args,
