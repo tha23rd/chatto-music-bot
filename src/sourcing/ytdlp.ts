@@ -30,10 +30,12 @@ export function toSourceInput(query: string): string {
 
 /** Message-safe track title: control characters stripped, length capped. */
 export function sanitizeTitle(raw: string): string {
-  const clean = raw
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  let filtered = '';
+  for (const ch of raw) {
+    const code = ch.codePointAt(0) ?? 0;
+    filtered += code < 0x20 || code === 0x7f ? ' ' : ch;
+  }
+  const clean = filtered.replace(/\s+/g, ' ').trim();
   return clean.length > 120 ? `${clean.slice(0, 119)}…` : clean || '(untitled)';
 }
 
