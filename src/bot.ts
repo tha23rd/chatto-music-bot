@@ -39,7 +39,7 @@ export async function runBot(config: Config): Promise<never> {
     roomIds = roomIds.slice(0, REALTIME_ROOM_CAP);
   }
   log.info('operating rooms', { count: roomIds.length });
-  const voice = new VoiceManager(api, config.livekitUrl, config.dataDir);
+  const voice = new VoiceManager(api, config.livekitUrl, config.dataDir, selfUserId);
   log.info('voice plane', { enabled: voice.enabled });
   const commands = createCommands({ voice });
 
@@ -59,7 +59,8 @@ export async function runBot(config: Config): Promise<never> {
         roomId: message.roomId,
         actorId: message.actorId,
         args: parsed.args,
-        reply: (body) => api.postMessage(message.roomId, body),
+        post: (body) => api.postMessage(message.roomId, body),
+        edit: (eventId, body) => api.updateMessage(message.roomId, eventId, body),
       });
     } catch (err) {
       log.error('command handler failed', {
@@ -88,6 +89,7 @@ export async function runBot(config: Config): Promise<never> {
         if (!socket.live) return;
         for (const change of changes) {
           if (change.kind === 'message-new') void dispatch(change.message);
+          else if (change.kind === 'reaction') voice.handleReaction(change.reaction);
         }
       },
       onCaughtUp: () => {},

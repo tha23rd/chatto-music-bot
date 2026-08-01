@@ -14,9 +14,9 @@ does its job rather than proving it could.
 ## Behavior
 
 - `!play` accepts any URL yt-dlp understands, or free text (top search
-  result). The bot replies with the queue position, or announces
-  "▶ now playing" when the track starts immediately. Tracks longer than four
-  hours are refused; the queue caps at 50.
+  result). It replies "🔍 searching…" immediately, then edits that reply into
+  the outcome — queue position, "starting", or the error. Tracks longer than
+  four hours are refused; the queue caps at 50.
 - Playback order is strict FIFO. When a track ends, the next starts; when the
   queue drains, the bot stays in the call silently until `!leave`.
 - `!skip` drops the current track — including one still downloading. `!stop`

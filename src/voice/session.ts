@@ -1,4 +1,9 @@
-import { EncryptionType, KeyDerivationFunction, TrackSource } from '@livekit/rtc-ffi-bindings';
+import {
+  AudioEncoding,
+  EncryptionType,
+  KeyDerivationFunction,
+  TrackSource,
+} from '@livekit/rtc-ffi-bindings';
 import {
   AudioSource,
   LocalAudioTrack,
@@ -46,6 +51,8 @@ export class VoiceSession {
   readonly #source = new AudioSource(SAMPLE_RATE, CHANNELS);
   #playback: FfmpegDecode | null = null;
   #closed = false;
+  #pauseGate: Promise<void> | null = null;
+  #releasePause: (() => void) | null = null;
   /** Invoked exactly once when the session ends, however it ends. */
   onClosed: (() => void) | null = null;
 
@@ -77,7 +84,15 @@ export class VoiceSession {
     const track = LocalAudioTrack.createAudioTrack('music', this.#source);
     await this.#room.localParticipant?.publishTrack(
       track,
-      new TrackPublishOptions({ source: TrackSource.SOURCE_MICROPHONE }),
+      // Music-tuned publication: the SDK defaults are speech-oriented. DTX
+      // inserts silence-detection gaps and RED costs bitrate that Opus should
+      // keep; 128 kbps stereo Opus is transparent for streaming sources.
+      new TrackPublishOptions({
+        source: TrackSource.SOURCE_MICROPHONE,
+        dtx: false,
+        red: false,
+        audioEncoding: new AudioEncoding({ maxBitrate: 128_000n }),
+      }),
     );
     log.info('voice track published', { roomId: this.roomId });
   }
@@ -90,6 +105,8 @@ export class VoiceSession {
     try {
       for await (const frame of decode.frames) {
         if (this.#closed || this.#playback !== decode) break;
+        if (this.#pauseGate) await this.#pauseGate;
+        if (this.#closed || this.#playback !== decode) break;
         await this.#source.captureFrame(frame);
       }
       if (!this.#closed && this.#playback === decode) await this.#source.waitForPlayout();
@@ -99,7 +116,26 @@ export class VoiceSession {
     }
   }
 
+  get paused(): boolean {
+    return this.#pauseGate !== null;
+  }
+
+  /** Pause holds the frame loop mid-track (the ~1 s already queued in the
+   * source drains first); resume picks up exactly where it stopped. */
+  setPaused(paused: boolean): void {
+    if (paused && !this.#pauseGate) {
+      this.#pauseGate = new Promise((resolve) => {
+        this.#releasePause = resolve;
+      });
+    } else if (!paused && this.#pauseGate) {
+      this.#releasePause?.();
+      this.#pauseGate = null;
+      this.#releasePause = null;
+    }
+  }
+
   stopPlayback(): void {
+    this.setPaused(false); // release a paused frame loop so it can exit
     this.#playback?.stop();
     this.#playback = null;
     this.#source.clearQueue();

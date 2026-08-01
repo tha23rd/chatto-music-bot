@@ -5,8 +5,10 @@ export interface CommandContext {
   roomId: string;
   actorId: string;
   args: string[];
-  /** Post a message to the room the command came from. */
-  reply(body: string): Promise<void>;
+  /** Post a message to the room; returns its event ID for later edits. */
+  post(body: string): Promise<string>;
+  /** Edit a message previously posted by the bot. */
+  edit(eventId: string, body: string): Promise<void>;
 }
 
 export type CommandHandler = (ctx: CommandContext) => Promise<void>;
@@ -20,7 +22,7 @@ export interface CommandDeps {
 export function createCommands(deps: CommandDeps): ReadonlyMap<string, CommandHandler> {
   const requireVoice = async (ctx: CommandContext): Promise<boolean> => {
     if (deps.voice.enabled) return true;
-    await ctx.reply('voice is not configured on this deployment');
+    await ctx.post('voice is not configured on this deployment');
     return false;
   };
 
@@ -28,7 +30,7 @@ export function createCommands(deps: CommandDeps): ReadonlyMap<string, CommandHa
     [
       'ping',
       async (ctx) => {
-        await ctx.reply('pong');
+        await ctx.post('pong');
       },
     ],
     [
@@ -37,31 +39,46 @@ export function createCommands(deps: CommandDeps): ReadonlyMap<string, CommandHa
         if (!(await requireVoice(ctx))) return;
         const query = ctx.args.join(' ').trim();
         if (!query) {
-          await ctx.reply('usage: !play <url or search terms>');
+          await ctx.post('usage: !play <url or search terms>');
           return;
         }
-        let track: Awaited<ReturnType<typeof resolveTrack>>;
+        // Immediate acknowledgment, edited into the outcome so the room gets
+        // fast feedback without a second message.
+        const ackId = await ctx.post('🔍 searching…');
         try {
-          track = await resolveTrack(query);
-        } catch (err) {
-          await ctx.reply(err instanceof Error ? err.message : 'could not find that');
-          return;
-        }
-        const player = await deps.voice.join(ctx.roomId);
-        const position = player.enqueue(track);
-        if (position > 0) {
-          await ctx.reply(
-            `queued #${position}: ${track.title} [${formatDuration(track.durationSec)}]`,
+          const track = await resolveTrack(query);
+          const player = await deps.voice.join(ctx.roomId);
+          const position = player.enqueue(track);
+          await ctx.edit(
+            ackId,
+            position > 0
+              ? `queued #${position}: ${track.title} [${formatDuration(track.durationSec)}]`
+              : `▶ ${track.title} [${formatDuration(track.durationSec)}] — starting`,
           );
+        } catch (err) {
+          await ctx.edit(ackId, err instanceof Error ? err.message : 'could not find that');
         }
-        // position 0 gets the worker's "▶ now playing" announcement instead.
       },
     ],
     [
       'skip',
       async (ctx) => {
         const player = deps.voice.get(ctx.roomId);
-        await ctx.reply(player?.skip() ? 'skipped' : 'nothing is playing');
+        await ctx.post(player?.skip() ? 'skipped' : 'nothing is playing');
+      },
+    ],
+    [
+      'pause',
+      async (ctx) => {
+        const player = deps.voice.get(ctx.roomId);
+        if (!player?.setPaused(true)) await ctx.post('nothing is playing');
+      },
+    ],
+    [
+      'resume',
+      async (ctx) => {
+        const player = deps.voice.get(ctx.roomId);
+        if (!player?.setPaused(false)) await ctx.post('nothing is playing');
       },
     ],
     [
@@ -69,11 +86,11 @@ export function createCommands(deps: CommandDeps): ReadonlyMap<string, CommandHa
       async (ctx) => {
         const player = deps.voice.get(ctx.roomId);
         if (!player) {
-          await ctx.reply('nothing is playing');
+          await ctx.post('nothing is playing');
           return;
         }
         player.stopAll();
-        await ctx.reply('stopped and cleared the queue');
+        await ctx.post('stopped and cleared the queue');
       },
     ],
     [
@@ -83,7 +100,7 @@ export function createCommands(deps: CommandDeps): ReadonlyMap<string, CommandHa
         const current = player?.current ?? null;
         const upcoming = player?.upcoming ?? [];
         if (!current && upcoming.length === 0) {
-          await ctx.reply('the queue is empty');
+          await ctx.post('the queue is empty');
           return;
         }
         const lines: string[] = [];
@@ -94,7 +111,7 @@ export function createCommands(deps: CommandDeps): ReadonlyMap<string, CommandHa
           lines.push(`#${i + 1} ${t.title} [${formatDuration(t.durationSec)}]`);
         });
         if (upcoming.length > 10) lines.push(`… and ${upcoming.length - 10} more`);
-        await ctx.reply(lines.join('\n'));
+        await ctx.post(lines.join('\n'));
       },
     ],
     [
@@ -102,18 +119,18 @@ export function createCommands(deps: CommandDeps): ReadonlyMap<string, CommandHa
       async (ctx) => {
         if (!(await requireVoice(ctx))) return;
         if (deps.voice.get(ctx.roomId)?.inCall) {
-          await ctx.reply('already in this call');
+          await ctx.post('already in this call');
           return;
         }
         await deps.voice.join(ctx.roomId);
-        await ctx.reply('joined the call');
+        await ctx.post('joined the call');
       },
     ],
     [
       'leave',
       async (ctx) => {
         const left = await deps.voice.leave(ctx.roomId);
-        await ctx.reply(left ? 'left the call' : 'not in a call here');
+        await ctx.post(left ? 'left the call' : 'not in a call here');
       },
     ],
   ]);

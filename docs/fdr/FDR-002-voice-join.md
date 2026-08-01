@@ -43,14 +43,15 @@ scale.
 
 ### 2. One decode pipeline: everything is a file to ffmpeg
 
-**Decision:** All audio — the test sound today, queue items later — goes
-through one ffmpeg decode to a single wire format (48 kHz mono s16le), framed
-and fed to the SDK's paced audio source.
+**Decision:** All audio goes through one ffmpeg decode to a single wire
+format — 48 kHz **stereo** s16le — framed and fed to the SDK's paced audio
+source, published with music-tuned Opus settings (128 kbps, DTX and RED off).
 **Why:** One format means one framing implementation (the unit-testable part)
-and no per-source audio bugs. ffmpeg's input universality is the whole
-sourcing strategy for step 4.
-**Tradeoff:** An ffmpeg process per playback. Fine for a music bot; it was
-never going to shell out less.
+and no per-source audio bugs; ffmpeg's input universality is the whole
+sourcing strategy. Stereo and the encoder overrides exist because the SDK's
+defaults are speech-tuned and audibly degraded music.
+**Tradeoff:** An ffmpeg process per playback, and double the PCM volume of
+mono. Fine for a music bot.
 
 ### 3. Publish-only membership
 

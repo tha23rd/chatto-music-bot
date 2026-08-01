@@ -3,9 +3,10 @@ import type { Readable } from 'node:stream';
 import { AudioFrame } from '@livekit/rtc-node';
 
 /** The voice plane's single wire format: what LiveKit's AudioSource consumes
- * and what ffmpeg is always asked to emit. */
+ * and what ffmpeg is always asked to emit. Stereo — this is a music bot, and
+ * mono was an audible downgrade for anything with a stereo mix. */
 export const SAMPLE_RATE = 48_000;
-export const CHANNELS = 1;
+export const CHANNELS = 2;
 /** Frame length fed to captureFrame. 100 ms is far above the 10 ms Opus
  * packet size; the SDK re-chunks internally and the source queue paces us. */
 export const FRAME_MS = 100;

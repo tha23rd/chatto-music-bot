@@ -1,8 +1,9 @@
 import type { RoomTimelineEvent } from '@chatto/api-types/api/v1/room_timeline_pb';
-import type {
-  RealtimeProjectionEvent,
-  RealtimeProjectionRoomTimelineEventUpsert,
-  RealtimeProjectionRoomTimelineReplace,
+import {
+  type RealtimeProjectionEvent,
+  RealtimeProjectionReactionAction,
+  type RealtimeProjectionRoomTimelineEventUpsert,
+  type RealtimeProjectionRoomTimelineReplace,
 } from '@chatto/api-types/realtime/v1/realtime_pb';
 
 /**
@@ -39,7 +40,18 @@ export type ReducerChange =
   | { kind: 'timeline-replace'; roomId: string }
   | { kind: 'message-new'; message: ChatMessage }
   | { kind: 'message-edit'; message: ChatMessage }
-  | { kind: 'message-remove'; roomId: string; eventId: string };
+  | { kind: 'message-remove'; roomId: string; eventId: string }
+  | { kind: 'reaction'; reaction: ReactionEvent };
+
+/** A live reaction add/remove, extracted from the timeline upsert it rides
+ * on. Drives the now-playing message's reaction controls. */
+export interface ReactionEvent {
+  roomId: string;
+  action: 'added' | 'removed';
+  messageEventId: string;
+  emoji: string;
+  userId: string;
+}
 
 /** Per-room retained timeline size. Oldest-inserted entries are pruned; the
  * bot only ever acts on fresh messages, so this bounds memory, not behavior. */
@@ -109,9 +121,23 @@ export class ProjectionState {
   }
 
   #applyUpsert(upsert: RealtimeProjectionRoomTimelineEventUpsert): ReducerChange[] {
-    if (!upsert.event) return [];
+    const changes: ReducerChange[] = [];
+    const rc = upsert.reactionChange;
+    if (rc && rc.action !== RealtimeProjectionReactionAction.UNSPECIFIED) {
+      changes.push({
+        kind: 'reaction',
+        reaction: {
+          roomId: upsert.roomId,
+          action: rc.action === RealtimeProjectionReactionAction.ADDED ? 'added' : 'removed',
+          messageEventId: rc.messageEventId,
+          emoji: rc.emoji,
+          userId: rc.userId,
+        },
+      });
+    }
+    if (!upsert.event) return changes;
     const message = toChatMessage(upsert.roomId, upsert.event);
-    if (!message) return [];
+    if (!message) return changes;
     let timeline = this.rooms.get(upsert.roomId);
     if (!timeline) {
       timeline = new Map();
@@ -120,7 +146,8 @@ export class ProjectionState {
     const isNew = !timeline.has(message.eventId);
     timeline.set(message.eventId, message);
     this.#prune(timeline);
-    return [{ kind: isNew ? 'message-new' : 'message-edit', message }];
+    changes.push({ kind: isNew ? 'message-new' : 'message-edit', message });
+    return changes;
   }
 
   #prune(timeline: Map<string, ChatMessage>): void {

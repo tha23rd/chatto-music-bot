@@ -2,6 +2,7 @@ import { mkdirSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ChattoApi } from '../chatto/api.ts';
 import { log } from '../log.ts';
+import type { ReactionEvent } from '../realtime/reducer.ts';
 import { downloadTrack, formatDuration, type Track } from '../sourcing/ytdlp.ts';
 import { decodeAudioFile } from './audio.ts';
 import { VoiceSession } from './session.ts';
@@ -9,20 +10,52 @@ import { VoiceSession } from './session.ts';
 /** Upper bound on queued tracks per room; enqueue past this is refused. */
 export const MAX_QUEUE_LENGTH = 50;
 
+/** Reaction controls seeded onto the now-playing message. Chatto's reaction
+ * API speaks emoji *shortcode names* from its gemoji catalog, not Unicode —
+ * these render as ⏯ ⏭ ⏹ in clients. */
+export const CONTROL_PAUSE = 'play_or_pause_button';
+export const CONTROL_SKIP = 'next_track_button';
+export const CONTROL_STOP = 'stop_button';
+
+/** Body of the room's single, edited-in-place now-playing message. Exported
+ * for tests. Plain text only: Chatto has no embeds, and ordinal "N." prefixes
+ * would render as CommonMark lists. */
+export function nowPlayingBody(state: {
+  current: Track | null;
+  paused: boolean;
+  upcoming: readonly Track[];
+}): string {
+  const lines: string[] = [];
+  if (state.current) {
+    const marker = state.paused ? '⏸ paused' : '▶ now playing';
+    lines.push(`${marker}: ${state.current.title} [${formatDuration(state.current.durationSec)}]`);
+  } else {
+    lines.push('nothing playing — queue something with !play');
+  }
+  state.upcoming.slice(0, 5).forEach((t, i) => {
+    lines.push(`#${i + 1} ${t.title} [${formatDuration(t.durationSec)}]`);
+  });
+  if (state.upcoming.length > 5) lines.push(`… and ${state.upcoming.length - 5} more`);
+  if (state.current) lines.push('react: ⏯ pause/resume · ⏭ skip · ⏹ stop');
+  return lines.join('\n');
+}
+
 /**
- * Per-room playback: a queue of resolved tracks feeding one VoiceSession.
+ * Per-room playback: a queue of resolved tracks feeding one VoiceSession,
+ * fronted by a single now-playing message that is edited in place as state
+ * changes and carries reaction transport controls.
  *
- * The worker loop downloads each track to a scratch file, announces it, plays
- * it through the shared ffmpeg → E2EE pipeline, and deletes the file — no
- * cache retention policy exists yet, deliberately. The queue is in-memory:
- * a bot restart drops it (announced nowhere; users just re-queue).
+ * The worker loop downloads each track to a scratch file, plays it through
+ * the shared ffmpeg → E2EE pipeline, and deletes the file — no cache
+ * retention policy exists yet, deliberately. The queue is in-memory: a bot
+ * restart drops it.
  */
 export class RoomPlayer {
   readonly roomId: string;
   readonly #api: ChattoApi;
   readonly #livekitUrl: string;
   readonly #cacheDir: string;
-  readonly #announce: (body: string) => Promise<void>;
+  readonly #selfUserId: string;
   #session: VoiceSession | null = null;
   #queue: Track[] = [];
   #current: Track | null = null;
@@ -31,22 +64,27 @@ export class RoomPlayer {
   /** Bumped by skip/stop; a worker iteration that started under an older
    * epoch discards its track even if the download only finished later. */
   #epoch = 0;
-  /** Invoked once when the player ends, however it ends. */
-  onClosed: (() => void) | null = null;
+  /** Event ID of the now-playing message, once created. */
+  #surfaceId: string | null = null;
+  /** Serializes surface writes so out-of-order edits can't interleave. */
+  #surfaceChain: Promise<void> = Promise.resolve();
 
   constructor(opts: {
     roomId: string;
     api: ChattoApi;
     livekitUrl: string;
     cacheDir: string;
-    announce: (body: string) => Promise<void>;
+    selfUserId: string;
   }) {
     this.roomId = opts.roomId;
     this.#api = opts.api;
     this.#livekitUrl = opts.livekitUrl;
     this.#cacheDir = opts.cacheDir;
-    this.#announce = opts.announce;
+    this.#selfUserId = opts.selfUserId;
   }
+
+  /** Invoked once when the player ends, however it ends. */
+  onClosed: (() => void) | null = null;
 
   get inCall(): boolean {
     return this.#session !== null;
@@ -58,6 +96,10 @@ export class RoomPlayer {
 
   get upcoming(): readonly Track[] {
     return this.#queue;
+  }
+
+  get paused(): boolean {
+    return this.#session?.paused ?? false;
   }
 
   /** Join the room's voice call (no-op if already joined). */
@@ -91,7 +133,8 @@ export class RoomPlayer {
     if (this.#queue.length >= MAX_QUEUE_LENGTH) throw new Error('the queue is full');
     this.#queue.push(track);
     const position = this.#queue.length - (this.#working ? 0 : 1);
-    if (!this.#working) void this.#work();
+    if (this.#working) this.#updateSurface();
+    else void this.#work();
     return position;
   }
 
@@ -110,6 +153,37 @@ export class RoomPlayer {
     this.#epoch++;
     this.#queue = [];
     this.#session?.stopPlayback();
+    this.#updateSurface();
+  }
+
+  /** Pause/resume the current track; returns false when nothing is playing. */
+  setPaused(paused: boolean): boolean {
+    if (!this.#current || !this.#session) return false;
+    this.#session.setPaused(paused);
+    this.#updateSurface();
+    return true;
+  }
+
+  /** A live reaction on the now-playing message from another user acts as a
+   * transport control. Only adds trigger; removing a reaction is how a user
+   * re-arms their own button. */
+  handleReaction(reaction: ReactionEvent): void {
+    if (this.#closed || reaction.action !== 'added') return;
+    if (reaction.userId === this.#selfUserId) return;
+    if (!this.#surfaceId || reaction.messageEventId !== this.#surfaceId) return;
+    switch (reaction.emoji) {
+      case CONTROL_PAUSE:
+        this.setPaused(!this.paused);
+        break;
+      case CONTROL_SKIP:
+        this.skip();
+        break;
+      case CONTROL_STOP:
+        this.stopAll();
+        break;
+      default:
+        break;
+    }
   }
 
   async close(opts: { leaveCall: boolean }): Promise<void> {
@@ -122,8 +196,39 @@ export class RoomPlayer {
       session.onClosed = null;
       await session.close(opts);
     }
+    if (this.#surfaceId) {
+      await this.#api.updateMessage(this.roomId, this.#surfaceId, 'left the call').catch(() => {});
+    }
     this.onClosed?.();
     this.onClosed = null;
+  }
+
+  /** Create-or-edit the now-playing message; first creation seeds the
+   * reaction controls. Serialized so concurrent updates keep order. */
+  #updateSurface(): void {
+    const body = nowPlayingBody({
+      current: this.#current,
+      paused: this.paused,
+      upcoming: this.#queue,
+    });
+    this.#surfaceChain = this.#surfaceChain.then(async () => {
+      if (this.#closed) return;
+      try {
+        if (!this.#surfaceId) {
+          this.#surfaceId = await this.#api.postMessage(this.roomId, body);
+          for (const emoji of [CONTROL_PAUSE, CONTROL_SKIP, CONTROL_STOP]) {
+            await this.#api.addReaction(this.roomId, this.#surfaceId, emoji);
+          }
+        } else {
+          await this.#api.updateMessage(this.roomId, this.#surfaceId, body);
+        }
+      } catch (err) {
+        log.warn('now-playing surface update failed', {
+          roomId: this.roomId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    });
   }
 
   async #work(): Promise<void> {
@@ -140,9 +245,7 @@ export class RoomPlayer {
           // Skipped or stopped while downloading: discard silently. (The
           // download itself is not aborted, only its result.)
           if (this.#closed || epoch !== this.#epoch) continue;
-          await this.#announce(
-            `▶ now playing: ${track.title} [${formatDuration(track.durationSec)}]`,
-          );
+          this.#updateSurface();
           await this.#session?.play(decodeAudioFile(path));
         } catch (err) {
           log.warn('track playback failed', {
@@ -150,7 +253,9 @@ export class RoomPlayer {
             trackId: track.id,
             error: err instanceof Error ? err.message : String(err),
           });
-          await this.#announce(`skipping ${track.title} — playback failed`).catch(() => {});
+          await this.#api
+            .postMessage(this.roomId, `skipping ${track.title} — playback failed`)
+            .catch(() => {});
         } finally {
           this.#current = null;
           if (path) {
@@ -164,6 +269,7 @@ export class RoomPlayer {
       }
     } finally {
       this.#working = false;
+      if (!this.#closed) this.#updateSurface();
     }
   }
 }
@@ -173,12 +279,14 @@ export class VoiceManager {
   readonly #api: ChattoApi;
   readonly #livekitUrl: string | null;
   readonly #cacheDir: string;
+  readonly #selfUserId: string;
   readonly #players = new Map<string, RoomPlayer>();
 
-  constructor(api: ChattoApi, livekitUrl: string | null, dataDir: string) {
+  constructor(api: ChattoApi, livekitUrl: string | null, dataDir: string, selfUserId: string) {
     this.#api = api;
     this.#livekitUrl = livekitUrl;
     this.#cacheDir = join(dataDir, 'cache');
+    this.#selfUserId = selfUserId;
     mkdirSync(this.#cacheDir, { recursive: true });
   }
 
@@ -200,7 +308,7 @@ export class VoiceManager {
         api: this.#api,
         livekitUrl: this.#livekitUrl,
         cacheDir: this.#cacheDir,
-        announce: (body) => this.#api.postMessage(roomId, body),
+        selfUserId: this.#selfUserId,
       });
       created.onClosed = () => {
         if (this.#players.get(roomId) === created) this.#players.delete(roomId);
@@ -210,6 +318,11 @@ export class VoiceManager {
     }
     await player.ensureJoined();
     return player;
+  }
+
+  /** Route a live reaction event to the room's player, if any. */
+  handleReaction(reaction: ReactionEvent): void {
+    this.#players.get(reaction.roomId)?.handleReaction(reaction);
   }
 
   async leave(roomId: string): Promise<boolean> {

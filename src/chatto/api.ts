@@ -55,8 +55,21 @@ export class ChattoApi {
     return ids;
   }
 
-  /** Post a plain message to a room. */
-  async postMessage(roomId: string, body: string): Promise<void> {
-    await this.messages.createMessage({ roomId, body });
+  /** Post a plain message; returns its stable message event ID (usable for
+   * edits and reactions). */
+  async postMessage(roomId: string, body: string): Promise<string> {
+    const res = await this.messages.createMessage({ roomId, body });
+    const id = res.message?.id;
+    if (!id) throw new Error('CreateMessage returned no message');
+    return id;
+  }
+
+  /** Edit a message the bot previously posted. */
+  async updateMessage(roomId: string, eventId: string, body: string): Promise<void> {
+    await this.messages.updateMessage({ roomId, eventId, body });
+  }
+
+  async addReaction(roomId: string, messageEventId: string, emoji: string): Promise<void> {
+    await this.messages.addReaction({ roomId, messageEventId, emoji });
   }
 }
