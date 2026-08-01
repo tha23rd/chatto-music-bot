@@ -33,3 +33,7 @@ cache/
 # Logs
 *.log
 npm-debug.log*
+
+# Headless Chrome scratch droppings
+.com.google.Chrome.*
+com.google.Chrome.*/
