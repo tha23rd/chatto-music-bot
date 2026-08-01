@@ -1,0 +1,31 @@
+# Secrets — the bot token is equivalent to full account access
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+target/
+vendor/
+
+# Build output
+dist/
+build/
+*.tsbuildinfo
+
+# Media cache / spike scratch
+cache/
+*.opus
+*.webm
+*.m4a
+*.mp3
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Logs
+*.log
+npm-debug.log*
