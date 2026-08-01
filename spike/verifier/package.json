@@ -1,0 +1,13 @@
+{
+  "name": "spike-001-verifier",
+  "private": true,
+  "type": "module",
+  "description": "SPIKE-001 throwaway verifier: FFT the decoded E2EE audio in a real browser",
+  "dependencies": {
+    "livekit-client": "2.18.10"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "playwright-core": "^1.49.0"
+  }
+}

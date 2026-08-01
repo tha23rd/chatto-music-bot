@@ -48,18 +48,15 @@ Seeded logins (only created on a fresh, empty data dir): `alice` = owner,
 
 ```sh
 cd ~/dev/chatto
-mise dev-livekit          # downloads and runs the SFU on :7880
+mise dev-livekit          # downloads and runs the SFU
 ```
 
-`cli/chatto.toml` already points at it with matching dev credentials:
-
-```toml
-[livekit]
-enabled = true
-url = 'ws://localhost:7880'
-api_key = 'devkey'
-api_secret = 'devsecret'
-```
+> **The SFU does not listen on 7880.** The task binds workspace-safe ports:
+> HTTP on port-base + 5 (**4005** with the default base of 4000), RTC TCP on
+> +6, UDP on +7. `cli/chatto.toml` still says `ws://localhost:7880`, so you
+> must override the URL when starting Chatto (step 3):
+> `CHATTO_LIVEKIT_URL=ws://localhost:4005`. The dev credentials in the toml
+> (`devkey` / `devsecret`) do match.
 
 Voice is only enabled when `enabled`, `url`, `api_key`, and `api_secret` are all
 set (`cli/internal/config/config.go:951`). If any is missing, `JoinCall` returns
@@ -76,7 +73,8 @@ cd ~/dev/chatto/cli
 # Start fresh so bootstrap users actually seed. Do NOT delete a real dev store:
 [ -d data ] && mv data data.oldbak-$RANDOM
 
-CHATTO_WEBSERVER_URL=http://localhost:4000 /tmp/chatto-live run -c chatto.toml \
+CHATTO_WEBSERVER_URL=http://localhost:4000 \
+CHATTO_LIVEKIT_URL=ws://localhost:4005 /tmp/chatto-live run -c chatto.toml \
   > /tmp/chatto-live.log 2>&1 &
 # Wait for: "Starting HTTP server addr=:4000 url=http://localhost:4000"
 ```
