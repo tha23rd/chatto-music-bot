@@ -2,11 +2,12 @@
 #
 # Modelled on the reference topology in the Chatto repo at
 # examples/dockercompose/compose.yml, which runs nats + livekit + chatto + caddy
-# on the default compose network. The bot joins that network and reaches both
-# chatto and livekit by service name — no ports need publishing.
+# on the default compose network. The bot joins that network and reaches chatto
+# by service name — no ports need publishing.
 #
 # This is a snippet, not a runnable file. Merge the `services:` entry into your
-# stack's compose.yml.
+# stack's compose.yml. If Chatto runs as a bare binary on the host instead,
+# run the container with `network_mode: host` and CHATTO_URL=http://localhost:4000.
 
 services:
   music-bot:
@@ -15,7 +16,7 @@ services:
 
     # The bot is a singleton per voice call. Do not scale this service —
     # multiple replicas would each try to publish audio into the same LiveKit
-    # room. See docs/DESIGN.md.
+    # room. See AGENTS.md "Client Principles".
     deploy:
       replicas: 1
 
@@ -24,28 +25,28 @@ services:
       # WebSocket to this origin; it does not need the public URL.
       CHATTO_URL: "http://chatto:4000"
 
-      # LiveKit is reached directly, not proxied through Chatto.
-      LIVEKIT_URL: "ws://livekit:7880"
-
       # Bearer token for the bot's user account (cht_AT… today, cht_BT… if and
       # when upstream #266 lands). Equivalent to full account access — Chatto
       # has no token scopes. Keep it out of the compose file; use an .env file
       # excluded from version control, or a secrets manager.
-      CHATTO_BOT_TOKEN: "${CHATTO_BOT_TOKEN:?set CHATTO_BOT_TOKEN}"
+      CHATTO_TOKEN: "${CHATTO_TOKEN:?set CHATTO_TOKEN}"
 
-      # Room the bot listens in. Multi-room is an open question in DESIGN.md.
-      CHATTO_MUSIC_ROOM_ID: "${CHATTO_MUSIC_ROOM_ID:?set CHATTO_MUSIC_ROOM_ID}"
+      # Optional: comma-separated room IDs. Unset = every room the bot account
+      # is a member of (the operationally simpler default — manage the bot's
+      # reach through room membership in the Chatto UI).
+      #MUSIC_BOT_ROOM_IDS: ""
+
+      # Voice plane (DESIGN step 3) will need LiveKit reachable directly:
+      #LIVEKIT_URL: "ws://livekit:7880"
 
     depends_on:
       chatto:
         condition: service_started
-      livekit:
-        condition: service_healthy
 
     volumes:
-      # Cache for downloaded/transcoded audio. Sizing depends on retention
-      # policy, which is not yet decided.
-      - music_bot_cache:/var/cache/chatto-music-bot
+      # Realtime resume cursor; keeps restarts from replaying a compacted reset.
+      - music_bot_data:/data
+      # The voice plane will add an audio cache volume here.
 
 volumes:
-  music_bot_cache:
+  music_bot_data:
