@@ -72,4 +72,18 @@ export class ChattoApi {
   async addReaction(roomId: string, messageEventId: string, emoji: string): Promise<void> {
     await this.messages.addReaction({ roomId, messageEventId, emoji });
   }
+
+  /** The active voice call `userId` is currently a participant of, if any.
+   * ListActiveCalls only reports rooms the bot is a member of, so a call the
+   * bot cannot see (and could not join anyway) resolves to null. */
+  async findUserActiveCall(userId: string): Promise<{ roomId: string; roomName: string } | null> {
+    const res = await this.voice.listActiveCalls({});
+    for (const call of res.calls) {
+      if (!call.room?.id) continue;
+      if (call.participants.some((p) => p.user?.id === userId)) {
+        return { roomId: call.room.id, roomName: call.room.name };
+      }
+    }
+    return null;
+  }
 }
