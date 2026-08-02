@@ -14,16 +14,24 @@ unchanged.
 
 ## Behavior
 
-- `!join` in a room joins that room's voice call — starting one if none is
-  active — silently; sound comes from the queue (`!play`, FDR-003). The bot
-  appears in the call UI like any participant. `!play` joins implicitly, so
-  `!join` mostly exists to summon the bot ahead of time.
+- `!join` joins the voice call the *user* is currently in, even when the
+  command was typed in a different room; the reply names the call's room when
+  it differs. If the user is in no call, it falls back to this room's call —
+  starting one if none is active — so `!join` still summons the bot ahead of
+  time. Joining is silent; sound comes from the queue (`!play`, FDR-003). The
+  bot appears in the call UI like any participant. `!play` joins implicitly
+  (always its own room's call).
 - `!leave` leaves the call. If the bot is the last participant, the call ends
   on the server's schedule, not instantly.
 - One call per room at a time; `!join` while already joined says so instead of
   reconnecting. Calls in different rooms are independent.
 - If the bot's media connection drops, it leaves cleanly rather than lingering
   as a silent ghost participant; `!join` re-enters.
+- If the bot is alone in the call for 2 continuous minutes (everyone left, or
+  it was summoned into an empty call), it leaves on its own. Anyone joining
+  during the countdown cancels it; the call emptying again restarts it from
+  zero. Emptiness is read from LiveKit participant events, so it reflects the
+  media room, not Chatto-side call state.
 - Deployments without a configured LiveKit URL get a clear "voice is not
   configured" reply instead of a failure.
 
@@ -87,7 +95,35 @@ queue replaced it.)
 **Tradeoff:** Verifying the publish path now requires a `!play`, not just a
 `!join`. The live-verify harness does exactly that.
 
-## Platform Constraints
+### 6. Auto-leave watches LiveKit participants, not Chatto call state
+
+**Decision:** The empty-call countdown (2 minutes alone → leave) is driven by
+rtc-node's `ParticipantConnected`/`ParticipantDisconnected` events on the
+already-open room connection, seeded once after connect. The countdown itself
+is a pure clock-injectable unit (`empty-call-timer.ts`) so the arm/cancel/
+restart semantics are unit-tested without LiveKit.
+**Why:** The realtime stream deliberately drops call events, so the Chatto-side
+alternative is polling `ListCallParticipants` — extra RPCs to approximate what
+the media room already pushes for free. The media room is also the truth that
+matters: it is who would actually hear the bot.
+**Tradeoff:** If someone is "in the call" per Chatto but not connected to the
+SFU, the bot counts them as absent. That state is transient and self-corrects
+when they connect.
+
+### 7. `!join` follows the user, not the room
+
+**Decision:** `!join` resolves the caller's active call with one
+`ListActiveCalls` RPC (its per-call participant lists include the caller) and
+joins that room's call; only when the caller is in no visible call does it
+fall back to the command's room.
+**Why:** The natural mental model is "come play music where I am", and the
+text chatter often happens in a different room from the call.
+`ListActiveCalls` is already scoped to rooms the bot is a member of, so any
+call it returns is joinable.
+**Tradeoff:** The bot can be summoned into a room outside its operated
+realtime set (membership is all voice needs), where reaction controls and
+commands won't reach it — the existing startup-only room-membership wart,
+not a new failure mode. `!play` still targets its own room's call.
 
 - **Mandatory voice E2EE.** The key from `GetCallToken` is a passphrase run
   through PBKDF2 with livekit-client's default salt; the bot must match that

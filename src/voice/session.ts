@@ -56,6 +56,9 @@ export class VoiceSession {
   #releasePause: (() => void) | null = null;
   /** Invoked exactly once when the session ends, however it ends. */
   onClosed: (() => void) | null = null;
+  /** Invoked with the remote-participant count after connect and on every
+   * participant join/leave. The local participant is never counted. */
+  onRemoteCountChanged: ((count: number) => void) | null = null;
 
   constructor(roomId: string, api: ChattoApi) {
     this.roomId = roomId;
@@ -76,6 +79,12 @@ export class VoiceSession {
       log.info('voice disconnected', { roomId: this.roomId });
       void this.close({ leaveCall: false });
     });
+    // autoSubscribe:false suppresses media, not participant events.
+    const reportRemoteCount = () => {
+      if (!this.#closed) this.onRemoteCountChanged?.(this.#room.remoteParticipants.size);
+    };
+    this.#room.on(RoomEvent.ParticipantConnected, reportRemoteCount);
+    this.#room.on(RoomEvent.ParticipantDisconnected, reportRemoteCount);
 
     // livekitUrl points at the local StereoSignalProxy (see sdp-proxy.ts),
     // which fixes the mono-downmix the SDK otherwise negotiates.
@@ -98,6 +107,9 @@ export class VoiceSession {
       }),
     );
     log.info('voice track published', { roomId: this.roomId });
+    // Seed the initial count — the bot may well join a call that is already
+    // empty (the commander typed !play from outside voice).
+    reportRemoteCount();
   }
 
   /** Feed one decode into the publication; any current playback is replaced.

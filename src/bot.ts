@@ -41,7 +41,10 @@ export async function runBot(config: Config): Promise<never> {
   log.info('operating rooms', { count: roomIds.length });
   const voice = new VoiceManager(api, config.livekitUrl, config.dataDir, selfUserId);
   log.info('voice plane', { enabled: voice.enabled });
-  const commands = createCommands({ voice });
+  const commands = createCommands({
+    voice,
+    findUserCall: (userId) => api.findUserActiveCall(userId),
+  });
 
   const state = new ProjectionState();
 

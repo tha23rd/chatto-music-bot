@@ -25,6 +25,9 @@ export interface CommandSpec {
 
 export interface CommandDeps {
   voice: VoiceManager;
+  /** Resolve the active voice call `userId` is currently in, if any (used by
+   * `!join` to follow the user rather than the room the command was typed in). */
+  findUserCall(userId: string): Promise<{ roomId: string; roomName: string } | null>;
 }
 
 /** CLI-style help: aligned usage/description columns in a code block (the
@@ -125,14 +128,23 @@ export function createCommands(deps: CommandDeps): ReadonlyMap<string, CommandSp
     await ctx.post(lines.join('\n'));
   });
 
-  define('join', '!join', "join this room's voice call", async (ctx) => {
+  define('join', '!join', "join the voice call you're in", async (ctx) => {
     if (!(await requireVoice(ctx))) return;
-    if (deps.voice.get(ctx.roomId)?.inCall) {
-      await ctx.post('already in this call');
+    // Follow the user: join whichever call they are currently in, even when
+    // the command was typed in a different room. When they are in no call,
+    // fall back to this room so !join still summons the bot ahead of a call
+    // (FDR-002).
+    const userCall = await deps.findUserCall(ctx.actorId);
+    const targetRoomId = userCall?.roomId ?? ctx.roomId;
+    const elsewhere = targetRoomId !== ctx.roomId;
+    if (deps.voice.get(targetRoomId)?.inCall) {
+      await ctx.post(elsewhere ? 'already in your call' : 'already in this call');
       return;
     }
-    await deps.voice.join(ctx.roomId);
-    await ctx.post('joined the call');
+    await deps.voice.join(targetRoomId);
+    if (!elsewhere) await ctx.post('joined the call');
+    else if (userCall?.roomName) await ctx.post(`joined your call in ${userCall.roomName}`);
+    else await ctx.post('joined your call');
   });
 
   define('leave', '!leave', 'leave the call', async (ctx) => {

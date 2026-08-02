@@ -5,11 +5,16 @@ import { log } from '../log.ts';
 import type { ReactionEvent } from '../realtime/reducer.ts';
 import { downloadTrack, formatDuration, type Track } from '../sourcing/ytdlp.ts';
 import { decodeAudioFile } from './audio.ts';
+import { EmptyCallTimer } from './empty-call-timer.ts';
 import { StereoSignalProxy } from './sdp-proxy.ts';
 import { VoiceSession } from './session.ts';
 
 /** Upper bound on queued tracks per room; enqueue past this is refused. */
 export const MAX_QUEUE_LENGTH = 50;
+
+/** How long the bot stays in a call with no other participants before it
+ * leaves on its own. */
+export const EMPTY_CALL_LEAVE_MS = 2 * 60 * 1000;
 
 /** Reaction controls seeded onto the now-playing message. Chatto's reaction
  * API speaks emoji *shortcode names* from its gemoji catalog, not Unicode —
@@ -58,6 +63,8 @@ export class RoomPlayer {
   readonly #cacheDir: string;
   readonly #selfUserId: string;
   #session: VoiceSession | null = null;
+  /** Auto-leave countdown, alive exactly as long as #session is. */
+  #emptyTimer: EmptyCallTimer | null = null;
   #queue: Track[] = [];
   #current: Track | null = null;
   #working = false;
@@ -116,11 +123,22 @@ export class RoomPlayer {
         void this.close({ leaveCall: false });
       }
     };
+    const emptyTimer = new EmptyCallTimer({
+      delayMs: EMPTY_CALL_LEAVE_MS,
+      onExpired: () => {
+        log.info('voice call empty, auto-leaving', { roomId: this.roomId });
+        void this.close({ leaveCall: true });
+      },
+    });
+    session.onRemoteCountChanged = (count) => emptyTimer.update(count);
     this.#session = session;
+    this.#emptyTimer = emptyTimer;
     try {
       await session.connect(this.#livekitUrl);
     } catch (err) {
       this.#session = null;
+      this.#emptyTimer = null;
+      emptyTimer.dispose();
       session.onClosed = null;
       await session.close({ leaveCall: true });
       throw err;
@@ -191,6 +209,8 @@ export class RoomPlayer {
     if (this.#closed) return;
     this.#closed = true;
     this.#queue = [];
+    this.#emptyTimer?.dispose();
+    this.#emptyTimer = null;
     const session = this.#session;
     this.#session = null;
     if (session) {

@@ -1,19 +1,22 @@
 import { describe, expect, test } from 'bun:test';
-import { createCommands, renderHelp } from '../src/commands/registry.ts';
+import { type CommandDeps, createCommands, renderHelp } from '../src/commands/registry.ts';
 import type { VoiceManager } from '../src/voice/player.ts';
 
-// help/dispatch-table tests never touch voice; a hollow manager suffices.
-const fakeVoice = { enabled: false } as unknown as VoiceManager;
+// help/dispatch-table tests never touch voice; hollow deps suffice.
+const fakeDeps: CommandDeps = {
+  voice: { enabled: false } as unknown as VoiceManager,
+  findUserCall: async () => null,
+};
 
 describe('renderHelp', () => {
   test('is a single fenced code block', () => {
-    const help = renderHelp(createCommands({ voice: fakeVoice }).values());
+    const help = renderHelp(createCommands(fakeDeps).values());
     expect(help.startsWith('```\n')).toBe(true);
     expect(help.endsWith('\n```')).toBe(true);
   });
 
   test('lists every registered command with aligned descriptions', () => {
-    const commands = createCommands({ voice: fakeVoice });
+    const commands = createCommands(fakeDeps);
     const help = renderHelp(commands.values());
     for (const [, spec] of commands) {
       expect(help).toContain(spec.usage);
@@ -31,18 +34,18 @@ describe('renderHelp', () => {
   });
 
   test('mentions the reaction controls', () => {
-    const help = renderHelp(createCommands({ voice: fakeVoice }).values());
+    const help = renderHelp(createCommands(fakeDeps).values());
     expect(help).toContain('reaction controls');
   });
 });
 
 describe('command table', () => {
   test('help itself is registered', () => {
-    expect(createCommands({ voice: fakeVoice }).has('help')).toBe(true);
+    expect(createCommands(fakeDeps).has('help')).toBe(true);
   });
 
   test('all command names parse as valid commands', () => {
-    for (const name of createCommands({ voice: fakeVoice }).keys()) {
+    for (const name of createCommands(fakeDeps).keys()) {
       expect(name).toMatch(/^[a-z][a-z0-9-]*$/);
     }
   });
